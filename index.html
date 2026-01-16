@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>UV Burn Timer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(to bottom, #e0f2fe, #fef3c7);
+      min-height: 100vh;
+      padding: 12px;
+    }
+    .container { max-width: 420px; margin: 0 auto; }
+    h1 { text-align: center; font-size: 1.4rem; color: #1f2937; margin-bottom: 16px; padding-top: 8px; }
+    
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    
+    .main-card { border-left: 4px solid #9e9e9e; }
+    
+    .uv-display { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .uv-value { font-size: 3.2rem; font-weight: bold; line-height: 1; }
+    .uv-label { font-size: 0.85rem; font-weight: 600; padding: 4px 10px; border-radius: 6px; color: white; margin-left: 8px; vertical-align: top; }
+    .uv-subtitle { font-size: 0.7rem; color: #6b7280; margin-top: 4px; }
+    
+    .refresh-btn {
+      width: 48px; height: 48px; border-radius: 50%; border: none;
+      background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      font-size: 1.4rem; cursor: pointer; flex-shrink: 0;
+    }
+    
+    .location-row { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.85rem; margin-bottom: 12px; }
+    .location-tag { background: rgba(255,255,255,0.7); padding: 6px 10px; border-radius: 6px; }
+    .change-btn { color: #2563eb; font-weight: 500; background: none; border: none; cursor: pointer; margin-left: 4px; text-decoration: underline; }
+    
+    .sources-box {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.7rem;
+    }
+    .sources-title { font-weight: bold; color: #374151; margin-bottom: 6px; }
+    .sources-table { width: 100%; border-collapse: collapse; }
+    .sources-table th { text-align: left; color: #9ca3af; font-weight: normal; padding: 3px 4px; font-size: 0.65rem; }
+    .sources-table td { padding: 3px 4px; }
+    .val-ok { color: #16a34a; font-weight: bold; }
+    .val-na { color: #9ca3af; font-style: italic; }
+    .source-divider { border-top: 1px solid #e5e7eb; margin: 6px 0; }
+    .info-row { display: flex; justify-content: space-between; font-size: 0.65rem; color: #6b7280; }
+    .using-label { color: #2563eb; font-weight: 600; }
+
+    .section-title { font-size: 0.7rem; color: #6b7280; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px; }
+    
+    .burn-time { font-size: 2rem; font-weight: bold; color: #1f2937; }
+    .burn-subtitle { font-size: 0.8rem; color: #6b7280; }
+    .protected-time { font-size: 0.9rem; color: #16a34a; font-weight: 600; margin-top: 4px; }
+    .burn-warning { margin-top: 10px; padding: 10px; border-radius: 8px; font-size: 0.8rem; }
+    .burn-warning.high { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+    .burn-warning.moderate { background: #fff7ed; border: 1px solid #fed7aa; color: #c2410c; }
+    
+    .cloud-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .spf-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .skin-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    
+    .cloud-btn, .spf-btn, .skin-btn {
+      padding: 10px 4px; border-radius: 8px; border: 2px solid transparent;
+      background: #f3f4f6; cursor: pointer; text-align: center;
+    }
+    .cloud-btn.selected, .spf-btn.selected, .skin-btn.selected { 
+      border-color: #3b82f6; background: #eff6ff; 
+    }
+    .cloud-icon { font-size: 1.3rem; display: block; }
+    .cloud-pct { font-size: 0.65rem; color: #6b7280; }
+    .spf-label { font-size: 0.8rem; font-weight: 600; color: #374151; }
+    .skin-num { font-size: 0.9rem; font-weight: bold; }
+    .skin-desc { font-size: 0.75rem; color: #6b7280; margin-top: 8px; }
+
+    /* City picker */
+    .city-search {
+      width: 100%; 
+      padding: 14px 12px; 
+      border: 2px solid #d1d5db; 
+      border-radius: 10px;
+      font-size: 16px; /* Prevents iOS zoom */
+      margin-bottom: 12px;
+      background: white;
+    }
+    .city-search:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+    .city-list { 
+      max-height: 400px; 
+      overflow-y: auto; 
+      -webkit-overflow-scrolling: touch;
+    }
+    .city-grid { 
+      display: grid; 
+      grid-template-columns: repeat(2, 1fr); 
+      gap: 8px; 
+    }
+    .city-btn {
+      text-align: left; 
+      padding: 12px; 
+      background: #f9fafb; 
+      border: 2px solid transparent;
+      border-radius: 10px; 
+      cursor: pointer;
+    }
+    .city-btn:active { background: #dbeafe; border-color: #3b82f6; }
+    .city-name { font-weight: 600; font-size: 0.9rem; }
+    .city-country { font-size: 0.75rem; color: #6b7280; }
+
+    /* Loading */
+    .loading { text-align: center; padding: 40px 20px; }
+    .spinner {
+      width: 48px; height: 48px; 
+      border: 4px solid #3b82f6; 
+      border-top-color: transparent;
+      border-radius: 50%; 
+      animation: spin 1s linear infinite; 
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .hidden { display: none !important; }
+    .footer { text-align: center; font-size: 0.6rem; color: #9ca3af; margin-top: 12px; }
+    .small-note { margin-top: 6px; font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>☀️ UV Burn Timer</h1>
+
+    <!-- SCREEN 1: City Selection -->
+    <div id="cityScreen" class="card">
+      <div class="section-title">Select Location</div>
+      <input 
+        type="text" 
+        id="citySearch" 
+        class="city-search" 
+        placeholder="Search cities..." 
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      >
+      <div id="citySearchStatus" style="font-size:0.75rem;color:#6b7280;margin:-6px 0 10px 2px;"></div>
+      <div class="city-list">
+        <div id="cityGrid" class="city-grid"></div>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: Loading -->
+    <div id="loadingScreen" class="card hidden">
+      <div class="loading">
+        <div class="spinner"></div>
+        <div style="color:#4b5563;">Fetching UV data...</div>
+        <div id="loadingLocation" style="color:#9ca3af; font-size:0.85rem; margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: Results -->
+    <div id="resultsScreen" class="hidden">
+      
+      <!-- Main UV Card -->
+      <div id="mainCard" class="card main-card">
+        <div class="uv-display">
+          <div>
+            <span id="uvValue" class="uv-value">--</span>
+            <span id="uvLabel" class="uv-label">--</span>
+            <div id="uvSubtitle" class="uv-subtitle"></div>
+          </div>
+          <button class="refresh-btn" onclick="refresh()">🔄</button>
+        </div>
+        <div class="location-row">
+          <span class="location-tag">📍 <span id="locationName"></span><button class="change-btn" onclick="showCityScreen()">change</button></span>
+          <span class="location-tag" id="timeTag"></span>
+        </div>
+        
+        <!-- Sources Box -->
+        <div class="sources-box">
+          <div class="sources-title">📡 UV Sources</div>
+          <table class="sources-table">
+            <tr>
+              <th></th>
+              <th>Clear sky</th>
+              <th>Cloud UV reported</th>
+            </tr>
+            <tr>
+              <td>Open-Meteo</td>
+              <td id="s1clear">--</td>
+              <td id="s1reported">--</td>
+            </tr>
+            <tr>
+              <td>GFS</td>
+              <td id="s2clear">--</td>
+              <td id="s2reported">--</td>
+            </tr>
+            <tr>
+              <td>ICON</td>
+              <td id="s3clear">--</td>
+              <td id="s3reported">--</td>
+            </tr>
+          </table>
+          <div class="source-divider"></div>
+          <div class="info-row">
+            <span>API cloud: <span id="apiCloud">--%</span></span>
+            <span class="using-label">Using: <span id="usingSources">--</span></span>
+          </div>
+          <div id="autoCloudNote" class="warning" style="margin-top:10px; display:none;"></div>
+
+        </div>
+      </div>
+
+      <!-- Burn Time Card -->
+      <div id="burnCard" class="card">
+        <div class="section-title">⏱️ Time to Burn</div>
+        <div id="burnTime" class="burn-time">--</div>
+        <div class="burn-subtitle">without protection</div>
+        <div id="burnNote" class="small-note"></div>
+        <div id="protectedTime" class="protected-time"></div>
+        <div id="burnWarning" class="burn-warning hidden"></div>
+      </div>
+
+      <!-- Cloud Override -->
+      <div class="card">
+        <div class="section-title">☁️ Cloud Override (what you see)</div>
+        <div id="cloudGrid" class="cloud-grid"></div>
+      </div>
+
+      <!-- SPF Selection -->
+      <div class="card">
+        <div class="section-title">🧴 SPF Protection</div>
+        <div id="spfGrid" class="spf-grid"></div>
+      </div>
+
+      <!-- Skin Type -->
+      <div class="card">
+        <div class="section-title">👤 Skin Type</div>
+        <div id="skinGrid" class="skin-grid"></div>
+        <div id="skinDesc" class="skin-desc"></div>
+      </div>
+    </div>
+
+    <div class="footer">EPA cloud factors • MED (approx)</div>
+  </div>
+
+  <script>
+    // ==================== DATA ====================
+    
+    const DEFAULT_CITIES = [
+  { name: 'San Blas Islands', region: 'Panama', lat: 9.56, lon: -78.82 },
+  { name: 'Panama City', region: 'Panama', lat: 8.98, lon: -79.52 },
+  { name: 'Cartagena', region: 'Colombia', lat: 10.39, lon: -75.51 },
+  { name: 'Aruba', region: 'ABC Islands', lat: 12.52, lon: -69.97 },
+  { name: 'St. Martin', region: 'Leewards', lat: 18.07, lon: -63.05 },
+  { name: 'San Juan', region: 'Puerto Rico', lat: 18.47, lon: -66.11 },
+  { name: 'Nassau', region: 'Bahamas', lat: 25.05, lon: -77.35 },
+  { name: 'Miami', region: 'Florida', lat: 25.76, lon: -80.19 },
+  { name: 'Key West', region: 'Florida', lat: 24.56, lon: -81.78 },
+  { name: 'Annapolis', region: 'Maryland', lat: 38.98, lon: -76.49 },
+];
+
+    // EPA Cloud Transmission Factors
+    const CLOUDS = [
+      { icon: '☀️', transmission: 100, label: 'Clear' },
+      { icon: '🌤️', transmission: 89, label: 'Few' },
+      { icon: '⛅', transmission: 73, label: 'Scattered' },
+      { icon: '🌥️', transmission: 54, label: 'Broken' },
+      { icon: '☁️', transmission: 31, label: 'Overcast' },
+      { icon: '🌫️', transmission: 18, label: 'Thick' },
+    ];
+    const CLOUD_BUCKET_THRESHOLDS = [10, 30, 55, 75, 90];
+
+    function cloudIndexFromCover(cc) {
+      if (cc <= CLOUD_BUCKET_THRESHOLDS[0]) return 0;
+      if (cc <= CLOUD_BUCKET_THRESHOLDS[1]) return 1;
+      if (cc <= CLOUD_BUCKET_THRESHOLDS[2]) return 2;
+      if (cc <= CLOUD_BUCKET_THRESHOLDS[3]) return 3;
+      if (cc <= CLOUD_BUCKET_THRESHOLDS[4]) return 4;
+      return 5;
+    }
+
+    function isNearCloudBoundary(cc, margin = 5) {
+      return CLOUD_BUCKET_THRESHOLDS.some(t => Math.abs(cc - t) <= margin);
+    }
+
+
+    const SPF_OPTIONS = [
+      { value: 0, label: 'None' },
+      { value: 15, label: 'SPF 15' },
+      { value: 30, label: 'SPF 30' },
+      { value: 50, label: 'SPF 50' },
+      { value: 100, label: 'SPF 100' },
+    ];
+
+    // Fitzpatrick Skin Types
+    // MED values in J/m² (approximate population averages; large individual variation)
+    const SKIN_TYPES = [
+      { type: 1, desc: 'Very fair, always burns', color: '#FDEBD0', medJm2: 200 },
+      { type: 2, desc: 'Fair, burns easily',       color: '#F5CBA7', medJm2: 250 },
+      { type: 3, desc: 'Medium, sometimes burns',  color: '#E0A96D', medJm2: 300 },
+      { type: 4, desc: 'Olive, rarely burns',      color: '#C68642', medJm2: 450 },
+      { type: 5, desc: 'Brown, very rarely burns', color: '#8D5524', medJm2: 600 },
+      { type: 6, desc: 'Dark, never burns',        color: '#5C4033', medJm2: 1000 },
+    ];
+
+    const UV_LEVELS = [
+      { max: 2, label: 'Low', color: '#4CAF50', bg: '#E8F5E9' },
+      { max: 5, label: 'Moderate', color: '#FFC107', bg: '#FFF8E1' },
+      { max: 7, label: 'High', color: '#FF9800', bg: '#FFF3E0' },
+      { max: 10, label: 'Very High', color: '#F44336', bg: '#FFEBEE' },
+      { max: 99, label: 'Extreme', color: '#9C27B0', bg: '#F3E5F5' },
+    ];
+
+    // ==================== STATE ====================
+    
+    const state = {
+      coords: null,
+      locationName: '',
+      selectedCloud: 0,
+      selectedSpf: 0,
+      selectedSkin: 2,
+      userCloudOverride: false,
+      sources: {
+        s1: { clear: null, reported: null, cloud: null },
+        s2: { clear: null, reported: null, cloud: null },
+        s3: { clear: null, reported: null, cloud: null },
+      },
+      cloudConsensus: null,
+      cloudRange: null,
+      cloudAutoEnabled: false,
+      cloudAutoReason: '',
+      uvReportedEqualsClear: false,
+      baseClearSkyUV: null,
+      usedSources: '',
+    };
+
+    // ==================== HELPERS ====================
+
+    function getUvLevel(uv) {
+      return UV_LEVELS.find(l => uv <= l.max) || UV_LEVELS[UV_LEVELS.length - 1];
+    }
+
+    function formatTime(minutes) {
+      if (minutes >= 480) return '8+ hours';
+      if (minutes >= 60) {
+        const h = Math.floor(minutes / 60);
+        const m = Math.round(minutes % 60);
+        return m > 0 ? `${h}h ${m}m` : `${h}h`;
+      }
+      return `${Math.round(minutes)} min`;
+    }
+
+    function formatValue(val) {
+      if (val === null || val === undefined) {
+        return '<span class="val-na">n/a</span>';
+      }
+      return `<span class="val-ok">${val.toFixed(2)}</span>`;
+    }
+
+    // ==================== SCREENS ====================
+
+    function showScreen(screenName) {
+      document.getElementById('cityScreen').classList.toggle('hidden', screenName !== 'city');
+      document.getElementById('loadingScreen').classList.toggle('hidden', screenName !== 'loading');
+      document.getElementById('resultsScreen').classList.toggle('hidden', screenName !== 'results');
+    }
+
+    function showCityScreen() {
+      document.getElementById('citySearch').value = '';
+      renderCityGrid('');
+      showScreen('city');
+    }
+
+    // ==================== CITY GRID ====================
+
+    
+// ==================== CITY GRID ====================
+
+// Geocoding (search any place) via Open-Meteo Geocoding API
+// Docs: https://open-meteo.com/en/docs/geocoding-api
+const geocodeCache = new Map();
+let geocodeAbortController = null;
+let geocodeDebounceTimer = null;
+
+function normalizeTerm(t) {
+  return (t || '').toLowerCase().trim();
+}
+
+function cityDisplayName(city) {
+  // Prefer "Name, Region" but allow "Name, Admin1, Country" for geocoded results
+  return city.region ? `${city.name}, ${city.region}` : city.name;
+}
+
+function renderCityButton(gridEl, city) {
+  const btn = document.createElement('button');
+  btn.className = 'city-btn';
+  btn.type = 'button';
+
+  const nameEl = document.createElement('div');
+  nameEl.className = 'city-name';
+  nameEl.textContent = city.name;
+
+  const regionEl = document.createElement('div');
+  regionEl.className = 'city-country';
+  regionEl.textContent = city.region || '';
+
+  btn.appendChild(nameEl);
+  btn.appendChild(regionEl);
+
+  btn.addEventListener('click', () => {
+    selectCity(city.lat, city.lon, cityDisplayName(city));
+  });
+
+  gridEl.appendChild(btn);
+}
+
+async function geocodeSearch(term) {
+  const t = normalizeTerm(term);
+  if (t.length < 3) return [];
+
+  if (geocodeCache.has(t)) return geocodeCache.get(t);
+
+  // Abort in-flight request
+  if (geocodeAbortController) geocodeAbortController.abort();
+  geocodeAbortController = new AbortController();
+
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(term)}&count=10&language=en&format=json`;
+
+  try {
+    const res = await fetch(url, { signal: geocodeAbortController.signal });
+    if (!res.ok) throw new Error('Geocoding failed');
+    const data = await res.json();
+
+    const results = (data.results || []).map(r => {
+      const parts = [r.admin1, r.country].filter(Boolean);
+      return {
+        name: r.name,
+        region: parts.join(', '),
+        lat: r.latitude,
+        lon: r.longitude,
+        _source: 'geocoding'
+      };
+    });
+
+    geocodeCache.set(t, results);
+    return results;
+  } catch (e) {
+    // If aborted, just return empty; otherwise also empty (quiet fail)
+    return [];
+  }
+}
+
+function renderCityGrid(searchTerm, extraCities = []) {
+  const grid = document.getElementById('cityGrid');
+  const status = document.getElementById('citySearchStatus');
+  const term = normalizeTerm(searchTerm);
+
+  // Clear grid
+  grid.innerHTML = '';
+
+  // Local matches
+  const local = term === ''
+    ? DEFAULT_CITIES
+    : DEFAULT_CITIES.filter(c => 
+        c.name.toLowerCase().includes(term) || (c.region || '').toLowerCase().includes(term)
+      );
+
+  // Deduplicate extra cities by rounded coordinates + name
+  const seen = new Set(local.map(c => `${c.name}|${c.lat.toFixed(3)}|${c.lon.toFixed(3)}`));
+  const extra = (extraCities || []).filter(c => {
+    const key = `${c.name}|${c.lat.toFixed(3)}|${c.lon.toFixed(3)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  const combined = [...local, ...extra];
+
+  if (combined.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.padding = '10px 2px';
+    empty.style.color = '#6b7280';
+    empty.style.fontSize = '0.85rem';
+    empty.textContent = term.length < 3
+      ? 'No matches. Try a different search.'
+      : 'No matches yet. Keep typing or try another name.';
+    grid.appendChild(empty);
+  } else {
+    combined.forEach(city => renderCityButton(grid, city));
+  }
+
+  // Status hint
+  if (!status) return;
+  if (term === '') {
+    status.textContent = `Showing ${DEFAULT_CITIES.length} default locations. Search to add any place worldwide.`;
+  } else if (term.length < 3) {
+    status.textContent = 'Type at least 3 characters to search worldwide.';
+  } else {
+    status.textContent = 'Searching worldwide…';
+  }
+}
+
+async function handleCitySearchInput(value) {
+  const term = normalizeTerm(value);
+
+  // Render local results immediately; geocoded results follow
+  renderCityGrid(value, []);
+
+  // Debounced geocoding search
+  if (geocodeDebounceTimer) clearTimeout(geocodeDebounceTimer);
+
+  if (term.length < 3) return;
+
+  geocodeDebounceTimer = setTimeout(async () => {
+    const results = await geocodeSearch(value);
+    renderCityGrid(value, results);
+
+    const status = document.getElementById('citySearchStatus');
+    if (status) {
+      const localCount = DEFAULT_CITIES.filter(c =>
+        c.name.toLowerCase().includes(term) || (c.region || '').toLowerCase().includes(term)
+      ).length;
+      status.textContent = `Matches: ${localCount} default • ${results.length} worldwide`;
+    }
+  }, 300);
+}
+
+// ==================== SELECTORS ==================== ====================
+
+    function renderCloudGrid() {
+      const grid = document.getElementById('cloudGrid');
+      grid.innerHTML = CLOUDS.map((c, i) => `
+        <button class="cloud-btn ${state.selectedCloud === i ? 'selected' : ''}" onclick="selectCloud(${i})">
+          <span class="cloud-icon">${c.icon}</span>
+          <span class="cloud-pct">${c.transmission}%</span>
+        </button>
+      `).join('');
+    }
+
+    function renderSpfGrid() {
+      const grid = document.getElementById('spfGrid');
+      grid.innerHTML = SPF_OPTIONS.map((s, i) => `
+        <button class="spf-btn ${state.selectedSpf === i ? 'selected' : ''}" onclick="selectSpf(${i})">
+          <span class="spf-label">${s.label}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderSkinGrid() {
+      const grid = document.getElementById('skinGrid');
+      grid.innerHTML = SKIN_TYPES.map((s, i) => `
+        <button class="skin-btn ${state.selectedSkin === i ? 'selected' : ''}" 
+                style="background-color: ${s.color};" onclick="selectSkin(${i})">
+          <span class="skin-num">${s.type}</span>
+        </button>
+      `).join('');
+      document.getElementById('skinDesc').textContent = 
+        `Type ${SKIN_TYPES[state.selectedSkin].type}: ${SKIN_TYPES[state.selectedSkin].desc}`;
+    }
+
+    function selectCloud(index) {
+      state.userCloudOverride = true;
+      state.selectedCloud = index;
+      renderCloudGrid();
+      updateDisplay();
+    }
+
+    function selectSpf(index) {
+      state.selectedSpf = index;
+      renderSpfGrid();
+      updateDisplay();
+    }
+
+    function selectSkin(index) {
+      state.selectedSkin = index;
+      renderSkinGrid();
+      updateDisplay();
+    }
+
+    // ==================== API FETCH ====================
+
+    async function fetchFromSource(url, sourceKey) {
+      // Coerce to finite numbers; treat non-numeric / missing as null
+      const toNum = (v) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+      };
+
+      try {
+        const response = await fetch(url);
+        const data = await response.json();
+        state.sources[sourceKey] = {
+          clear: toNum(data.current?.uv_index_clear_sky),
+          reported: toNum(data.current?.uv_index),
+          cloud: toNum(data.current?.cloud_cover),
+        };
+      } catch (error) {
+        state.sources[sourceKey] = { clear: null, reported: null, cloud: null };
+      }
+    }
+
+    async function fetchAllSources(lat, lon) {
+      // Reset
+      state.sources = {
+        s1: { clear: null, reported: null, cloud: null },
+        s2: { clear: null, reported: null, cloud: null },
+        s3: { clear: null, reported: null, cloud: null },
+      };
+      state.cloudConsensus = null;
+      state.cloudRange = null;
+      state.cloudAutoEnabled = false;
+      state.cloudAutoReason = '';
+      state.uvReportedEqualsClear = false;
+      state.userCloudOverride = false;
+
+      // Fetch in parallel
+      await Promise.all([
+        fetchFromSource(
+          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=uv_index,uv_index_clear_sky,cloud_cover&timezone=auto`,
+          's1'
+        ),
+        fetchFromSource(
+          `https://api.open-meteo.com/v1/gfs?latitude=${lat}&longitude=${lon}&current=uv_index,uv_index_clear_sky,cloud_cover&timezone=auto`,
+          's2'
+        ),
+        fetchFromSource(
+          `https://api.open-meteo.com/v1/dwd-icon?latitude=${lat}&longitude=${lon}&current=uv_index,uv_index_clear_sky,cloud_cover&timezone=auto`,
+          's3'
+        ),
+      ]);
+
+      // Normalize: ICON (and any source) sometimes returns 0.00 during daytime even when others are > 0.
+      // Treat a lone near-zero as "missing" (so it doesn't show as 0.00 or affect cloud logic).
+      const clears = [state.sources.s1.clear, state.sources.s2.clear, state.sources.s3.clear].filter(v => typeof v === 'number' && Number.isFinite(v));
+      const maxClear = clears.length ? Math.max(...clears) : 0;
+      const scrubIfDaytimeZero = (src) => {
+        if (src.clear !== null && src.clear <= 0 && maxClear > 0.3) {
+          src.clear = null;
+          src.reported = null;
+          src.cloud = null;
+        }
+      };
+      scrubIfDaytimeZero(state.sources.s1);
+      scrubIfDaytimeZero(state.sources.s2);
+      scrubIfDaytimeZero(state.sources.s3);
+
+      // Also: if a source has clear UV but no numeric cloud, don't allow its cloud to participate.
+      const scrubBadCloud = (src) => {
+        if (src.cloud !== null && !Number.isFinite(src.cloud)) src.cloud = null;
+      };
+      scrubBadCloud(state.sources.s1);
+      scrubBadCloud(state.sources.s2);
+      scrubBadCloud(state.sources.s3);
+
+
+      // Calculate base clear sky UV from 2 closest sources (and keep the same sources for cloud cover)
+      const sources = [
+        { key: 's1', name: 'OM', clear: state.sources.s1.clear, reported: state.sources.s1.reported, cloud: state.sources.s1.cloud },
+        { key: 's2', name: 'GFS', clear: state.sources.s2.clear, reported: state.sources.s2.reported, cloud: state.sources.s2.cloud },
+        { key: 's3', name: 'ICON', clear: state.sources.s3.clear, reported: state.sources.s3.reported, cloud: state.sources.s3.cloud },
+      ];
+
+      const uvSources = sources.filter(s => s.clear !== null);
+
+      let bestPair = [];
+      if (uvSources.length >= 2) {
+        let minDiff = Infinity;
+        bestPair = [uvSources[0], uvSources[1]];
+        for (let i = 0; i < uvSources.length; i++) {
+          for (let j = i + 1; j < uvSources.length; j++) {
+            const diff = Math.abs(uvSources[i].clear - uvSources[j].clear);
+            if (diff < minDiff) {
+              minDiff = diff;
+              bestPair = [uvSources[i], uvSources[j]];
+            }
+          }
+        }
+        state.baseClearSkyUV = (bestPair[0].clear + bestPair[1].clear) / 2;
+        state.usedSources = `${bestPair[0].name} + ${bestPair[1].name}`;
+      } else if (uvSources.length === 1) {
+        bestPair = [uvSources[0]];
+        state.baseClearSkyUV = uvSources[0].clear;
+        state.usedSources = uvSources[0].name;
+      } else {
+        bestPair = [];
+        state.baseClearSkyUV = null;
+        state.usedSources = 'None';
+      }
+
+      // Detect the key inconsistency you're seeing: reported UV equals clear-sky UV while cloud cover is high.
+      const omClear = state.sources.s1.clear;
+      const omReported = state.sources.s1.reported;
+      state.uvReportedEqualsClear =
+        (typeof omClear === 'number' && typeof omReported === 'number' && Math.abs(omClear - omReported) < 0.1);
+
+      // Cloud cover consensus: use the SAME sources chosen for UV if possible (avoids cross-model mismatch)
+      const pairClouds = bestPair.map(s => s.cloud).filter(v => Number.isFinite(v));
+      // Only use cloud_cover from sources that also have a UV clear-sky value (prevents missing/unsupported sources like ICON from skewing decisions)
+      const allClouds = sources.filter(s => s.clear !== null && Number.isFinite(s.cloud)).map(s => s.cloud);
+
+      if (pairClouds.length >= 1) {
+        state.cloudConsensus = pairClouds.reduce((a, b) => a + b, 0) / pairClouds.length;
+      } else if (allClouds.length >= 1) {
+        state.cloudConsensus = allClouds.reduce((a, b) => a + b, 0) / allClouds.length;
+      } else {
+        state.cloudConsensus = null;
+      }
+
+      if (allClouds.length >= 2) {
+        state.cloudRange = Math.max(...allClouds) - Math.min(...allClouds);
+      } else {
+        state.cloudRange = null;
+      }
+
+      // Auto-cloud confidence gating
+      state.cloudAutoEnabled = true;
+      state.cloudAutoReason = '';
+
+      if (state.cloudConsensus === null) {
+        state.cloudAutoEnabled = false;
+        state.cloudAutoReason = 'No cloud data available from sources.';
+      } else {
+        // 1) If sources disagree a lot on cloud cover, don't auto-pick.
+        if (state.cloudRange !== null && state.cloudRange >= 60) {
+          state.cloudAutoEnabled = false;
+          state.cloudAutoReason = 'Cloud models disagree.';
+        }
+
+        // 2) If cloud cover is near bucket boundaries, auto-pick will flip/flop.
+        if (state.cloudAutoEnabled && isNearCloudBoundary(state.cloudConsensus, 5)) {
+          state.cloudAutoEnabled = false;
+          state.cloudAutoReason = `Cloud cover near boundary (${Math.round(state.cloudConsensus)}%).`;
+        }
+
+        // 3) If OM reported UV equals clear-sky UV while clouds are high, attenuation is likely not applied -> don't auto.
+        if (state.cloudAutoEnabled && state.uvReportedEqualsClear && state.cloudConsensus > 50) {
+          state.cloudAutoEnabled = false;
+          state.cloudAutoReason = 'UV reported equals clear-sky UV while clouds are high; choose clouds manually.';
+        }
+      }
+
+      // Auto-select cloud bucket ONLY if confidence is high (otherwise leave it to the user)
+      if (state.cloudAutoEnabled && !state.userCloudOverride && state.cloudConsensus !== null) {
+        state.selectedCloud = cloudIndexFromCover(state.cloudConsensus);
+      }
+
+    }
+
+    // ==================== DISPLAY UPDATE ====================
+
+    function updateDisplay() {
+      // Source table
+      document.getElementById('s1clear').innerHTML = formatValue(state.sources.s1.clear);
+      document.getElementById('s1reported').innerHTML = formatValue(state.sources.s1.reported);
+      document.getElementById('s2clear').innerHTML = formatValue(state.sources.s2.clear);
+      document.getElementById('s2reported').innerHTML = formatValue(state.sources.s2.reported);
+      document.getElementById('s3clear').innerHTML = formatValue(state.sources.s3.clear);
+      document.getElementById('s3reported').innerHTML = formatValue(state.sources.s3.reported);
+      
+      document.getElementById('apiCloud').textContent =
+        state.cloudConsensus !== null ? `${Math.round(state.cloudConsensus)}%` : '--%';
+
+      // Auto-cloud note (shown when we suppress auto selection or detect inconsistency)
+      const noteEl = document.getElementById('autoCloudNote');
+      if (noteEl) {
+        if (!state.cloudAutoEnabled) {
+          const parts = [];
+          if (state.cloudConsensus !== null) parts.push(`Cloud ~${Math.round(state.cloudConsensus)}%`);
+          if (state.cloudRange !== null) parts.push(`range ${Math.round(state.cloudRange)}%`);
+          const meta = parts.length ? ` (${parts.join(', ')})` : '';
+          noteEl.textContent = `Auto cloud OFF — ${state.cloudAutoReason}${meta}`;
+          noteEl.style.display = 'block';
+        } else {
+          noteEl.style.display = 'none';
+          noteEl.textContent = '';
+        }
+      }
+      document.getElementById('usingSources').textContent = state.usedSources;
+
+      // Calculate effective UV
+      const transmission = CLOUDS[state.selectedCloud].transmission / 100;
+      const effectiveUV = state.baseClearSkyUV !== null ? state.baseClearSkyUV * transmission : null;
+      const level = effectiveUV !== null ? getUvLevel(effectiveUV) : null;
+
+      // Main UV display
+      document.getElementById('uvValue').textContent = effectiveUV !== null ? effectiveUV.toFixed(1) : '--';
+      document.getElementById('uvValue').style.color = level?.color || '#666';
+      document.getElementById('uvLabel').textContent = level?.label || '--';
+      document.getElementById('uvLabel').style.backgroundColor = level?.color || '#9e9e9e';
+      document.getElementById('mainCard').style.backgroundColor = level?.bg || '#f5f5f5';
+      document.getElementById('mainCard').style.borderLeftColor = level?.color || '#9e9e9e';
+
+      // Subtitle with calculation
+      if (state.baseClearSkyUV !== null) {
+        const cloud = CLOUDS[state.selectedCloud];
+        document.getElementById('uvSubtitle').textContent = 
+          `${state.baseClearSkyUV.toFixed(1)} clear × ${cloud.transmission}% ${cloud.label}`;
+      } else {
+        document.getElementById('uvSubtitle').textContent = '';
+      }
+
+      // Location and time
+      document.getElementById('locationName').textContent = state.locationName;
+      document.getElementById('timeTag').textContent = 'As of: ' + new Date().toLocaleTimeString();
+
+      // Burn time calculation
+      const burnWarning = document.getElementById('burnWarning');
+      const protectedTimeEl = document.getElementById('protectedTime');
+      
+      if (effectiveUV && effectiveUV > 0) {
+        const medJm2 = SKIN_TYPES[state.selectedSkin].medJm2;
+        const burnMinutes = medJm2 / (effectiveUV * 0.025) / 60;
+        
+        document.getElementById('burnTime').textContent = formatTime(burnMinutes);
+
+        // Note: this estimate is based on the current UV snapshot (it changes over the day)
+        const bn = document.getElementById('burnNote');
+        if (bn) bn.textContent = 'Based on current UV now; burn time will change as UV changes.';
+        
+        // SPF protected time
+        const spfValue = SPF_OPTIONS[state.selectedSpf].value;
+        if (spfValue > 0) {
+          const protectedMinutes = burnMinutes * spfValue;
+          protectedTimeEl.textContent = `With ${SPF_OPTIONS[state.selectedSpf].label}: ${formatTime(protectedMinutes)}`;
+        } else {
+          protectedTimeEl.textContent = '';
+        }
+        
+        // Warning
+        if (burnMinutes < 30) {
+          burnWarning.textContent = '⚠️ High risk! SPF 30+ and shade required.';
+          burnWarning.className = 'burn-warning high';
+        } else if (burnMinutes < 60) {
+          burnWarning.textContent = '🧴 Moderate risk. Sunscreen recommended.';
+          burnWarning.className = 'burn-warning moderate';
+        } else {
+          burnWarning.className = 'burn-warning hidden';
+        }
+      } else {
+        document.getElementById('burnTime').textContent = '--';
+        protectedTimeEl.textContent = '';
+        burnWarning.className = 'burn-warning hidden';
+      }
+
+      // Render selectors
+      renderCloudGrid();
+      renderSpfGrid();
+      renderSkinGrid();
+    }
+
+    // ==================== ACTIONS ====================
+
+    async function selectCity(lat, lon, name) {
+      state.coords = { lat, lon };
+      state.locationName = name;
+      document.getElementById('loadingLocation').textContent = name;
+      showScreen('loading');
+      
+      await fetchAllSources(lat, lon);
+      updateDisplay();
+      showScreen('results');
+    }
+
+    async function refresh() {
+      if (state.coords) {
+        showScreen('loading');
+        await fetchAllSources(state.coords.lat, state.coords.lon);
+        updateDisplay();
+        showScreen('results');
+      }
+    }
+
+    // ==================== INIT ====================
+
+    function init() {
+      // City search listener
+      const searchInput = document.getElementById('citySearch');
+      searchInput.addEventListener('input', function(e) {
+        handleCitySearchInput(e.target.value);
+      });
+      
+      // Initial renders
+      renderCityGrid('');
+      renderCloudGrid();
+      renderSpfGrid();
+      renderSkinGrid();
+    }
+
+    // Start
+    init();
+  </script>
+</body>
+</html>
